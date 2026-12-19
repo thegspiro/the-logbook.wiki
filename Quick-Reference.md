@@ -7,66 +7,90 @@ Common commands and quick solutions for The Logbook.
 ## 🚀 Installation
 
 ### Unraid (One Line)
+
 ```bash
 curl -sSL https://raw.githubusercontent.com/thegspiro/the-logbook/main/unraid/unraid-setup.sh | bash
 ```
 
 ### Docker Compose
+
 ```bash
 git clone https://github.com/thegspiro/the-logbook.git
 cd the-logbook
 cp .env.example .env
 # Edit .env with your settings
-docker-compose up -d
+docker compose up -d
 ```
+
+> **Production hardening.** The bare `docker compose ...` commands throughout
+> this reference run the **development** configuration (uvicorn `--reload`,
+> backend port published, API docs enabled, no HTTPS enforcement) and skip the
+> startup security gate. For production, pin
+> `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml` in `.env` (or pass
+> `-f docker-compose.yml -f docker-compose.prod.yml` on every command) so all the
+> commands below stay hardened; `install.sh` sets this automatically. In
+> production the app **refuses to start** if required secrets are missing or
+> weak, if `DEBUG` or API docs are enabled, if HTTPS isn't enforced, or if
+> `FRONTEND_URL` points at `localhost` and `ALLOWED_ORIGINS` names no address
+> other than localhost to use instead.
+>
+> **Names.** Every command here is for the standard stack: services `mysql`,
+> `redis`, `backend`, `frontend`; containers `intranet-*`; database user
+> `intranet_user` and database `intranet_db` (the `.env.example` defaults). An
+> Unraid install uses service `db`, containers `logbook-*`, user
+> `logbook_user` and database `the_logbook` instead — see
+> [Deployment: Unraid](Deployment-Unraid).
 
 ---
 
 ## 📦 Docker Commands
 
 ### Container Management
+
 ```bash
 # Start all services
-docker-compose up -d
+docker compose up -d
 
 # Stop all services
-docker-compose down
+docker compose down
 
 # Restart all services
-docker-compose restart
+docker compose restart
 
 # Restart specific service
-docker-compose restart backend
+docker compose restart backend
 
 # Rebuild and start
-docker-compose build --no-cache
-docker-compose up -d
+docker compose build --no-cache
+docker compose up -d
 
 # Remove containers and volumes (⚠️ deletes data!)
-docker-compose down -v
+docker compose down -v
 ```
 
 ### Logs
+
 ```bash
 # View all logs (follow)
-docker-compose logs -f
+docker compose logs -f
 
 # View specific service logs
-docker-compose logs -f backend
-docker-compose logs -f frontend
-docker-compose logs -f db
+docker compose logs -f backend
+docker compose logs -f frontend
+docker compose logs -f mysql
 
 # Last 50 lines
-docker-compose logs --tail=50 backend
+docker compose logs --tail=50 backend
 
 # Since specific time
-docker-compose logs --since 30m backend
+docker compose logs --since 30m backend
 ```
 
 ### Status & Health
+
 ```bash
 # Container status
-docker-compose ps
+docker compose ps
 
 # Resource usage
 docker stats
@@ -75,7 +99,7 @@ docker stats
 curl http://localhost:3001/health
 
 # Container info
-docker inspect logbook-backend
+docker inspect intranet-backend
 ```
 
 ---
@@ -84,46 +108,52 @@ docker inspect logbook-backend
 
 ### Access Services
 
-| Service | URL |
-|---------|-----|
-| **Frontend** | http://localhost:3000 |
-| **Backend API** | http://localhost:3001 |
-| **API Docs** | http://localhost:3001/docs |
-| **ReDoc** | http://localhost:3001/redoc |
+| Service         | URL                         |
+| --------------- | --------------------------- |
+| **Frontend**    | http://localhost:3000       |
+| **Backend API** | http://localhost:3001       |
+| **API Docs**    | http://localhost:3001/docs  |
+| **ReDoc**       | http://localhost:3001/redoc |
 
 ### Database Access
+
 ```bash
 # MySQL shell
-docker exec -it logbook-db mysql -u logbook_user -p
+docker exec -it intranet-mysql mysql -u intranet_user -p
 
 # Once in MySQL:
 SHOW DATABASES;
-USE the_logbook;
+USE intranet_db;
 SHOW TABLES;
 SELECT * FROM users LIMIT 5;
 ```
 
 ### Redis Access
+
 ```bash
 # Redis CLI
-docker exec -it logbook-redis redis-cli
+docker exec -it intranet-redis redis-cli
 
-# Once in Redis:
+# Once in Redis, authenticate first (REDIS_PASSWORD from .env):
+AUTH your_redis_password
+
+# Then:
 PING
 KEYS *
 GET key_name
 ```
 
 ### Backend Shell
+
 ```bash
 # Access Python shell
-docker exec -it logbook-backend bash
+docker exec -it intranet-backend bash
 
 # Run Python commands
-docker exec -it logbook-backend python -c "print('Hello')"
+docker exec -it intranet-backend python -c "print('Hello')"
 
 # Run migrations
-docker exec -it logbook-backend alembic upgrade head
+docker exec -it intranet-backend alembic upgrade head
 ```
 
 ---
@@ -131,15 +161,17 @@ docker exec -it logbook-backend alembic upgrade head
 ## 🔄 Updates
 
 ### Update Application
+
 ```bash
 cd /path/to/the-logbook
-docker-compose down
+docker compose down
 git pull
-docker-compose build --no-cache
-docker-compose up -d
+docker compose build --no-cache
+docker compose up -d
 ```
 
 ### Update Unraid
+
 ```bash
 cd /mnt/user/appdata/the-logbook/unraid
 ./unraid-setup.sh
@@ -147,8 +179,9 @@ cd /mnt/user/appdata/the-logbook/unraid
 ```
 
 ### Run Database Migrations
+
 ```bash
-docker exec logbook-backend alembic upgrade head
+docker exec intranet-backend alembic upgrade head
 ```
 
 ---
@@ -156,24 +189,26 @@ docker exec logbook-backend alembic upgrade head
 ## 💾 Backup & Restore
 
 ### Manual Backup
+
 ```bash
-# Full backup
-docker exec logbook-backend /app/scripts/backup.sh
+# Full backup: database, uploads (from the running backend container) and config
+./scripts/backup.sh   # host-side script, run from the install directory
 
 # Database only
-docker exec logbook-db mysqldump -u logbook_user -p the_logbook > backup.sql
+docker exec intranet-mysql mysqldump -u intranet_user -p intranet_db > backup.sql
 
-# Uploads only
-tar -czf uploads-backup.tar.gz /path/to/uploads/
+# Uploads only (logbook-backend on Unraid, intranet-backend otherwise)
+docker exec logbook-backend tar -czf - -C /app uploads > uploads-backup.tar.gz
 ```
 
 ### Restore
+
 ```bash
 # Database restore
-docker exec -i logbook-db mysql -u logbook_user -p the_logbook < backup.sql
+docker exec -i intranet-mysql mysql -u intranet_user -p intranet_db < backup.sql
 
-# Uploads restore
-tar -xzf uploads-backup.tar.gz -C /path/to/uploads/
+# Uploads restore (the archive holds a top-level uploads/ directory)
+docker exec -i logbook-backend tar -xzf - --no-overwrite-dir -C /app < uploads-backup.tar.gz
 ```
 
 ---
@@ -181,6 +216,7 @@ tar -xzf uploads-backup.tar.gz -C /path/to/uploads/
 ## 🏥 Training & Compliance Quick Tips
 
 ### Check Member Compliance
+
 ```bash
 # Via API
 curl http://localhost:3001/api/v1/training/compliance-summary/{user_id}
@@ -188,10 +224,12 @@ curl http://localhost:3001/api/v1/training/compliance-summary/{user_id}
 ```
 
 ### Manage Waivers
-- **UI**: Members > Admin > Waivers (unified page for training, meeting, and shift waivers)
-- **Training-specific**: Training Admin > Dashboard > Training Waivers tab
+
+- **UI**: Administration > Members > Waivers (unified page for training, meeting, and shift waivers)
+- **Training-specific**: Training Administration > Overview > Training Waivers tab
 
 ### Bulk Create Training Records
+
 ```bash
 curl -X POST http://localhost:3001/api/v1/training/records/bulk \
   -H "Content-Type: application/json" \
@@ -199,13 +237,38 @@ curl -X POST http://localhost:3001/api/v1/training/records/bulk \
 # Up to 500 records per request with duplicate detection
 ```
 
+### Generate a Course Cohort
+
+- **UI**: Training > Records > Course Cohorts > New cohort (build the course's
+  syllabus first under Training > Setup > Course Library > Manage classes)
+
+```bash
+# Preview first — read-only, creates nothing
+curl -X POST http://localhost:3001/api/v1/training/cohorts/preview \
+  -H "Content-Type: application/json" \
+  -d '{"course_id": "<uuid>", "start_date": "2026-09-08", "date_roll_policy": "next_business_day"}'
+
+# Then generate: one event + one training session per class, in one transaction
+curl -X POST http://localhost:3001/api/v1/training/cohorts \
+  -H "Content-Type: application/json" \
+  -d '{"course_id": "<uuid>", "name": "Recruit School — Fall 2026", "start_date": "2026-09-08", "member_user_ids": ["<uuid>"]}'
+```
+
 ### Process Certification Alerts
+
 ```bash
 # Run daily alert processing (90/60/30/7-day tiers + expired escalation)
 curl -X POST http://localhost:3001/api/v1/training/certifications/process-alerts/all-orgs
 ```
 
+### Hours Board (Year-End Awards)
+
+- **Turn on / set up**: Members Administration > Settings > Hours Board (`members.manage` or `settings.manage`)
+- **View**: Hours Board in the menu (`/members/hours-board`), once switched on; `?start=YYYY-MM-DD` opens a past period
+- Figures are cached for 5 minutes. No export; use the Annual Training Report or Hours by Position. See [Hours Board](Module-Hours-Board)
+
 ### Check Rank Validation
+
 ```bash
 curl http://localhost:3001/api/v1/users/rank-validation
 # Lists active members with ranks not matching configured operational ranks
@@ -216,32 +279,35 @@ curl http://localhost:3001/api/v1/users/rank-validation
 ## 🔍 Troubleshooting
 
 ### Container Won't Start
+
 ```bash
 # Check logs for errors
-docker-compose logs backend
+docker compose logs backend
 
 # Remove and recreate
-docker-compose down
-docker-compose up -d
+docker compose down
+docker compose up -d
 
 # Full rebuild
-docker-compose down
-docker-compose build --no-cache
-docker-compose up -d
+docker compose down
+docker compose build --no-cache
+docker compose up -d
 ```
 
 ### Port Conflicts
+
 ```bash
 # Edit .env
 nano .env
 # Change FRONTEND_PORT and BACKEND_PORT
 
 # Restart
-docker-compose down
-docker-compose up -d
+docker compose down
+docker compose up -d
 ```
 
 ### Permission Issues
+
 ```bash
 # Fix ownership
 sudo chown -R $USER:$USER .
@@ -249,52 +315,56 @@ sudo chown -R $USER:$USER .
 # Fix permissions
 chmod -R 755 .
 
-# Unraid permissions
+# Unraid permissions (the backend runs as uid 1000 and writes data, uploads, logs)
 chown -R 99:100 /mnt/user/appdata/the-logbook/
+chown -hR 1000:1000 /mnt/user/appdata/the-logbook/data/ /mnt/user/appdata/the-logbook/uploads/ /mnt/user/appdata/the-logbook/logs/
 ```
 
 ### Database Connection Failed
+
 ```bash
 # Check database is running
-docker-compose ps db
+docker compose ps mysql
 
 # View database logs
-docker-compose logs db
+docker compose logs mysql
 
 # Verify credentials
 cat .env | grep DB_
 
 # Test connection
-docker exec logbook-backend python -c "import pymysql; pymysql.connect(host='db', user='logbook_user', password='YOUR_PASSWORD', database='the_logbook')"
+docker exec intranet-backend python -c "import pymysql; pymysql.connect(host='mysql', user='intranet_user', password='YOUR_PASSWORD', database='intranet_db')"
 ```
 
 ### Frontend Not Loading
+
 ```bash
 # Check frontend logs
-docker-compose logs frontend
+docker compose logs frontend
 
 # Rebuild frontend
-docker-compose stop frontend
-docker-compose build --no-cache frontend
-docker-compose up -d frontend
+docker compose stop frontend
+docker compose build --no-cache frontend
+docker compose up -d frontend
 
 # Check nginx config
-docker exec logbook-frontend cat /etc/nginx/conf.d/default.conf
+docker exec intranet-frontend cat /etc/nginx/conf.d/default.conf
 ```
 
 ### API Errors
+
 ```bash
 # Check backend health
 curl http://localhost:3001/health
 
 # View backend logs
-docker-compose logs backend
+docker compose logs backend
 
 # Restart backend
-docker-compose restart backend
+docker compose restart backend
 
 # Check environment variables
-docker exec logbook-backend env | grep -i secret
+docker exec intranet-backend env | grep -i secret
 ```
 
 ---
@@ -302,6 +372,7 @@ docker exec logbook-backend env | grep -i secret
 ## 🔐 Security
 
 ### Generate Secrets
+
 ```bash
 # Secret keys (64 characters)
 openssl rand -hex 32
@@ -314,12 +385,14 @@ openssl rand -hex 32
 ```
 
 ### View Current Config (sanitized)
+
 ```bash
 # Show env without secrets
 cat .env | grep -v PASSWORD | grep -v KEY | grep -v SECRET
 ```
 
 ### Reset Admin Password
+
 ```bash
 # Via API (when logged in as admin)
 curl -X POST http://localhost:3001/api/v1/users/reset-password \
@@ -327,7 +400,7 @@ curl -X POST http://localhost:3001/api/v1/users/reset-password \
   -d '{"user_id": 1, "new_password": "NewSecurePassword123!"}'
 
 # Via database
-docker exec -it logbook-db mysql -u root -p
+docker exec -it intranet-mysql mysql -u root -p
 # Then run: UPDATE users SET password_hash='new_hash' WHERE id=1;
 ```
 
@@ -336,15 +409,17 @@ docker exec -it logbook-db mysql -u root -p
 ## 📊 Monitoring
 
 ### Container Health
+
 ```bash
 # All containers
-docker-compose ps
+docker compose ps
 
 # Specific health check
-docker inspect --format='{{.State.Health.Status}}' logbook-backend
+docker inspect --format='{{.State.Health.Status}}' intranet-backend
 ```
 
 ### Resource Usage
+
 ```bash
 # Real-time stats
 docker stats
@@ -353,16 +428,17 @@ docker stats
 docker system df
 
 # Logs size
-docker-compose exec backend du -sh /app/logs
+docker compose exec backend du -sh /app/logs
 ```
 
 ### API Health
+
 ```bash
 # Backend health endpoint
 curl http://localhost:3001/health
 
-# Expected response:
-{"status":"healthy","timestamp":"2026-01-31T12:00:00Z"}
+# Expected response once started ("degraded" when MySQL or Redis is unreachable):
+{"status":"healthy","ready":true}
 ```
 
 ---
@@ -370,6 +446,7 @@ curl http://localhost:3001/health
 ## 🧹 Cleanup
 
 ### Remove Unused Images
+
 ```bash
 # Remove dangling images
 docker image prune
@@ -379,6 +456,7 @@ docker image prune -a
 ```
 
 ### Clean Build Cache
+
 ```bash
 # Remove build cache
 docker builder prune
@@ -388,14 +466,15 @@ docker system prune -a --volumes
 ```
 
 ### Clear Logs
+
 ```bash
 # Truncate Docker logs
-truncate -s 0 $(docker inspect --format='{{.LogPath}}' logbook-backend)
+truncate -s 0 $(docker inspect --format='{{.LogPath}}' intranet-backend)
 
 # Or rotate logs
-docker-compose down
+docker compose down
 find /var/lib/docker/containers -name "*.log" -delete
-docker-compose up -d
+docker compose up -d
 ```
 
 ---
@@ -403,48 +482,50 @@ docker-compose up -d
 ## 🔑 Environment Variables Quick Reference
 
 ### Required
+
 ```bash
 SECRET_KEY=                 # openssl rand -hex 32
 ENCRYPTION_KEY=             # openssl rand -hex 32
 ENCRYPTION_SALT=            # openssl rand -hex 16
 DB_PASSWORD=                # Strong password
+MYSQL_ROOT_PASSWORD=        # Separate strong password required by Docker Compose
 REDIS_PASSWORD=             # Strong password
 ALLOWED_ORIGINS=            # http://your-domain.com
+FRONTEND_URL=               # https://your-domain.com (links in emails)
 ```
 
 ### Common
+
 ```bash
 FRONTEND_PORT=3000
 BACKEND_PORT=3001
-DB_HOST=db
-DB_NAME=the_logbook
-DB_USER=logbook_user
+DB_HOST=mysql
+DB_NAME=intranet_db
+DB_USER=intranet_user
 ENVIRONMENT=production
 DEBUG=false
 TZ=America/New_York
 ```
 
 ### Modules
-```bash
-MODULE_TRAINING_ENABLED=true
-MODULE_COMPLIANCE_ENABLED=true
-MODULE_SCHEDULING_ENABLED=true
-MODULE_ELECTIONS_ENABLED=true
-```
+
+There are no `MODULE_*_ENABLED` environment variables. Module availability is
+controlled **per organization** inside the app (Organization/Admin Settings →
+Modules), stored in the organization's `enabled_modules` setting. See
+[Module Configuration](Configuration-Modules).
 
 ---
 
 ## 📱 Useful URLs (Default Ports)
 
-| Resource | URL |
-|----------|-----|
-| **Frontend** | http://localhost:3000 |
-| **API Docs (Swagger)** | http://localhost:3001/docs |
-| **API Docs (ReDoc)** | http://localhost:3001/redoc |
-| **API JSON** | http://localhost:3001/openapi.json |
-| **Health Check** | http://localhost:3001/health |
-| **Database Health** | http://localhost:3001/health/db |
-| **Redis Health** | http://localhost:3001/health/redis |
+| Resource               | URL                                                      |
+| ---------------------- | -------------------------------------------------------- |
+| **Frontend**           | http://localhost:3000                                    |
+| **API Docs (Swagger)** | http://localhost:3001/docs                               |
+| **API Docs (ReDoc)**   | http://localhost:3001/redoc                              |
+| **API JSON**           | http://localhost:3001/openapi.json                       |
+| **Health Check**       | http://localhost:3001/health                             |
+| **Detailed Health**    | http://localhost:3001/health/detailed (development only) |
 
 ---
 
@@ -456,6 +537,7 @@ MODULE_ELECTIONS_ENABLED=true
 4. **Create [New Issue](https://github.com/thegspiro/the-logbook/issues/new)**
 
 ### Include When Reporting Issues
+
 ```bash
 # System info
 uname -a
@@ -463,10 +545,10 @@ docker --version
 docker-compose --version
 
 # Container status
-docker-compose ps
+docker compose ps
 
 # Recent logs
-docker-compose logs --tail=100 backend > logs.txt
+docker compose logs --tail=100 backend > logs.txt
 
 # Environment (sanitized)
 cat .env | grep -v PASSWORD | grep -v KEY

@@ -1,0 +1,254 @@
+# Historical Data Import
+
+**Integrations → Historical Data Import** brings in the hours members logged in
+the system a department used before The Logbook: shifts on a unit, on-call
+(recall) time, training and administrative work, all from one export.
+
+Only the **IT Manager** can open it by default. Its permission,
+`integrations.historical_import`, is granted to no other position; a
+department that wants someone else to run an import grants it to that
+position on purpose.
+
+## What it does, step by step
+
+<!-- video: 03-admin-16-historical-import.mp4 -->
+<!-- /video -->
+
+1. **Upload the export** (CSV, up to 200,000 rows / 40MB). Name the system it
+   came from — and use the same name every time you import from that system,
+   so rows already brought in are recognised. Nothing is written yet.
+2. **Say how to read it.** Columns are detected from the header row and can be
+   corrected: who the member is (membership / volunteer ID, name or email), the
+   date and times, the unit, and the row's own ID. Then mark each column that
+   holds hours with what it is — shift, on-call, training or administrative —
+   and each column that counts calls with the department's call type.
+3. **Check how the rows sorted.** Every row becomes the kind of record its
+   nonzero hours column names. The page shows the count and hours of each kind
+   and the clean-up applied on the way:
+   - **Recorded hours win over the clock.** Where the hours column disagrees
+     with the start and end times, the member is credited the recorded hours.
+   - **Times past midnight.** `2445` is read as `00:45` the next day; a start of
+     `2400` or later moves the entry to the next day.
+   - **Overnight shifts** (`1800`–`0800`) end the next day.
+4. **Send shifts to review.** Shift and on-call rows go to the
+   [shift history import](Module-Scheduling) as review batches split by month
+   (about 5,000 rows each). Review and commit each batch there: who each member
+   is (members not in The Logbook can be created as archived former members,
+   named from the file or by you), which unit each name means (your own
+   apparatus or another agency's), the position a crew takes on each unit, and
+   which members were one crew. "All the same shift" answers every probable
+   crew match at once.
+5. **Import administrative hours.** Open _Set up administrative hours_ and
+   choose each row's Admin Hours category: by a yes/no flag column first (a
+   birthday party, an open house, a meeting — the first set flag in the list
+   wins, and the list can be reordered), otherwise by the hours column it is in.
+   Create a category here if the department does not have one yet. Pick the
+   columns that describe an entry, settle any member nothing matched, check the
+   counts per category, and import. Entries arrive **approved** and marked
+   _Imported_, credited with their recorded hours.
+6. **Download the log** at any time: one line per row with what became of it —
+   imported, in review, skipped, or waiting for a later step.
+
+## What a committed batch writes
+
+- **Shifts** on your apparatus, finalized, with each member's attendance
+  credited by their recorded hours. On-call rows become **on-call shifts**,
+  shown with an _On call (recall)_ badge and counted in shift hours.
+- **Calls by type** (EMS, fire…) filed on each shift the way a shift close-out
+  files them. A shift's count of each type is the most any one crew member
+  logged, so four members on one EMS call is one call. A call two of your units
+  both ran is counted once for each unit, because the export does not say they
+  were the same call.
+- **Outside-agency hours** for time on another department's unit, with the
+  member's call count.
+- **Admin Hours entries**, approved and marked _Imported_, in the category the
+  rules chose, with the description from the file. They are not run through
+  the 24-hour cap or overlap check a member's own entry gets — those are for
+  hours typed today, not for settled history.
+
+## Pairing the staffing roster with the hours
+
+_(2026-11-21)_ The staffing roster (who signed up for which seat) and the hours
+file (when each member worked, and the calls they ran) share no ID. Writing the
+roster pairs them anyway: a seat goes with the **same member's hours entry
+whose time overlaps it most, by at least 30 minutes**. Each hours entry pairs
+with one seat; when two of a member's seats overlap the same entry, the larger
+overlap takes it.
+
+- **Shift seats** are written onto the shift the hours were credited to, so the
+  member's _Shift & Call History_ shows the seat (Driver, Officer…) beside the
+  hours and calls. This works when the hours file had no unit column, when the
+  roster's activity names no unit, and across midnight. Seats with no hours of
+  their own join the shift most of their crew's hours are on.
+- **Event seats** (standbys, details, outreach) are written as before, on the
+  calendar event and its signup sheet. A paired seat whose title is a crew seat
+  (Driver, EMT, or one of your units' own seats) is also written onto the hours
+  entry; a role that is not a crew seat (Educator, Party Staff) pairs without
+  changing it.
+- **Nothing pairs?** A seat with no hours entry is written as a scheduled seat;
+  an hours entry with no seat keeps its hours and calls, with no position from
+  the roster. The roster step shows how many pair, and the first of each that
+  does not, before you write it.
+- **Review every leftover** _(2026-11-26)_. Under the counts, **Review every
+  unpaired seat and hours entry** lists all of them, not just the first few. It
+  appears when anything is unpaired or you have paired something by hand. Two
+  buttons choose the side, **Seats with no hours** and **Hours with no seat**;
+  **Member**, **From** and **To** narrow the list, 25 to a page.
+  - **Pair by hand.** A seat with no hours offers the same member's unpaired
+    hours within a day of it under **Pair with their hours…**. Choosing one
+    pairs them whatever their times say, and writing the roster then seats the
+    member on those hours as an automatic pair would. A seat pairs only with
+    its own member's hours, and pairing starts from the seat: an hours entry
+    has no picker of its own.
+  - **Mark reviewed** accepts a seat or an hours entry as unpaired, so it
+    leaves the list. The counts above still include it, with "(N reviewed)"
+    beside the figure; seats you paired read "N of them by you".
+  - **Show paired and reviewed** brings those back: **Unpair** a seat you
+    paired, or **Mark open again**.
+  - **Mark all N reviewed** _(2026-12-12)_, beside the count, marks every
+    open entry the side and filters select reviewed, across every page, after
+    a confirmation naming how many. Narrow by **Member** or dates first to
+    settle one member or one month at once. It is hidden while **Show paired
+    and reviewed** is on, and leaves seats you paired by hand alone; marking
+    the same filters again marks nothing more.
+
+  Nothing is written until the roster is, and the choices are kept with the
+  import, so a second write honours them.
+
+## Where the imported hours show up
+
+A member's **profile** has a _Shift & Call History_ section with the same
+figures as their own **My Hours** screen: hours by month and year, how many of
+them were on call, calls, and hours and calls with other departments. The
+member sees their own; officers holding `scheduling.report` (the chiefs,
+captains, lieutenants and scheduling officer by default) see anyone's. Its
+**Hours by position** card breaks the credited hours, shifts and calls down by
+the seat the member held, which the staffing roster's pairing supplies for
+imported history.
+
+## Running it twice is safe
+
+Every row a batch writes is recorded against the source system's row ID. A
+second run of the same file — or a later export from the same system that
+overlaps it — leaves those rows out, and a batch that somehow still carries one
+skips it. Use the same source system name each time for this to work.
+
+## Undoing a step
+
+_(2026-11-19)_ Each committed step has **Undo this step** on the import's page:
+administrative hours, training, company drills, the staffing roster, shift
+hours (every committed shift review batch the import sent), and business
+meetings. It removes what
+the step wrote, using the same record-ID ledger that makes a second run safe,
+so the decisions can be changed and the step committed again. The confirmation
+counts what will go before anything does.
+
+- **In order.** Training waits for the company drills to be undone, because
+  the drill sessions hold its records; shift hours waits for the staffing
+  roster, which fills the shifts the hours made, and for any batch still in
+  review to be committed or discarded.
+- **Edited records stay.** A record whose last change is later than the commit
+  that wrote it is an officer's correction. It is kept, listed after the undo,
+  and keeps its ledger entry, so committing again does not write it twice.
+- **Former members the import created** are removed with the step unless
+  something else still refers to them. Their decision in `member_mappings`
+  goes back to `{"action": "create"}` and, since 2026-11-24, keeps the
+  `first_name` / `last_name` the reviewer typed (the commit now stores them
+  beside the `user_id` it made), so a recommit creates them under that name
+  rather than "Former member _number_". A decision committed before that date
+  holds no name; retype it before committing again.
+- **Shifts and seats the step reused** (rather than made) are left as they
+  are. A member the roster moved to another seat goes back to the seat they
+  had; a roster written before 2026-11-21 did not record it, so its moved
+  members keep the roster's seat.
+- **Files go with the records** _(2026-11-23)_. Undoing training queues the
+  files attached to the imported records it deletes, and undoing drills queues
+  the drill events' attachments, on `pending_file_deletions`
+  (`historical_import_undone`) in the same transaction. The hourly sweep
+  removes them and keeps a file another record still names. Before, the rows
+  went and their files stayed on disk with nothing pointing to them.
+
+API: `GET /integrations/historical-imports/{id}/undo` previews every step;
+`POST /integrations/historical-imports/{id}/undo/{step}` (`admin`, `training`, `drills`,
+`staffing`, `shifts`, `meetings`) undoes one. Both need `integrations.historical_import`.
+
+## Training
+
+Open _Set up training_. The subject, instructor and "taught the class" columns
+are detected and can be changed.
+
+- **Subjects.** Each distinct subject (spellings that differ only in case and
+  punctuation count as one) can be mapped to a library course, and then takes
+  that course's name, type and category, exactly as a Target Solutions record
+  mapped to the course would. _Accept all suggestions_ maps every subject whose
+  name closely matches a course. Everything else is imported as written, as
+  continuing education.
+- **Instructor.** The instructor column is kept as written. On a row the
+  member taught, an instructor written as "me" (or left blank) becomes the
+  member's name, and the record notes that they taught the class.
+- **Training provider rows.** A row whose instructor names Target Solutions or
+  Vector Solutions is checked against the records the provider sync already
+  brought in. A synced record for the same member within a day means the row is
+  left out. For rows nothing synced matches, choose once whether to import them
+  or leave them out.
+
+Company drills (the `CompanyDrill` flag) are imported as training records like
+any other row. A date counts as a held drill when enough members logged it
+(three by default, 1 to 50 allowed). Each held drill becomes one past, finalized
+training session linked to the session attendance requirements chosen, with each
+member's imported record attached, so the attendance grader counts it. The step
+runs after the training commit; the ledger keys each session on
+`drill:YYYY-MM-DD`, so a rerun creates nothing twice and re-links existing
+sessions to the requirements chosen now. A date fewer members logged stays an
+ordinary record.
+
+## Business meetings
+
+_(2026-12-15)_ Voting eligibility can require a share of business meetings
+attended, and it reads only the `meetings` and `meeting_attendees` tables.
+With no meeting held in a member's window it reports 100%, so a new
+installation passed everyone. Step 8 turns the export's meeting attendance
+into past meetings.
+
+- **Column or schedule.** `meeting_settings` on the import holds the mode. In
+  column mode a yes/no column marks a meeting row; `business_meeting`,
+  `businessmeeting`, `bus_mtg`, `busmtg` and `meeting` are detected, then any
+  header ending in `meeting`. In schedule mode a row counts on the chosen week
+  (1 to 4, or the last) and weekday when its start and end overlap the window
+  (default the second Monday, 20:00 to 21:00); an end at or before the start
+  ran past midnight; a row with no times counts only if it routed as
+  administrative hours.
+- **Which dates.** The last 24 months, counted back from the day it runs in
+  the import's time zone, and only dates at least `min_members` distinct
+  members logged (default 3, 1 to 50). A row whose member resolves to nobody
+  the department has yet is skipped and counted; run this step after the
+  hours steps that create former members.
+- **What it writes.** Per date, a `business_meeting` event and a `business`
+  meeting in `draft`, linked by `event_id`. Attendance rows carry
+  `recorded_via = historical_import`: present for the members on the date's
+  rows, absent for every other current member whose current stint
+  (`current_stint_start`, the function the voting rule uses) had begun by that
+  date. The meetings count toward eligibility at once; the rule does not read
+  a meeting's status.
+- **A date already on record is left alone.** A qualifying date that already
+  has a `business` meeting the import did not make (one held live in The
+  Logbook, or from another export) is listed in `already_held_dates` and not
+  made again: the voting rule counts every meeting, so a second one would
+  charge each member twice.
+- **Ledger and reruns.** Each meeting is ledgered as `meeting` under
+  `meeting:YYYY-MM-DD`; its event is reached through `event_id` and is not
+  ledgered, so the staffing roster's undo, which removes every `event` entry,
+  never touches it. A rerun skips every ledgered date, including one the
+  department has since deleted.
+- **Undo.** Removes a meeting, its attendance and its event only when nothing
+  has changed: the attendance still matches the snapshot stored in
+  `results.meetings.snapshots` at commit (attendance rows carry no
+  `updated_at`), no row is excused or waived, the meeting and event are not
+  edited, and no action items, minutes, election or attendance waiver request
+  refers to it or its event.
+
+API (all need `integrations.historical_import`):
+`GET /integrations/historical-imports/{id}/meetings`,
+`PATCH /integrations/historical-imports/{id}/meeting-settings`,
+`POST /integrations/historical-imports/{id}/meetings/commit` (audited as
+`historical_import_meetings_committed`).

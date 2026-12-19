@@ -1,8 +1,14 @@
 # Security Policy
 
+> **Published copy — not the canonical source.** The maintained original is
+> [`SECURITY.md`](https://github.com/thegspiro/the-logbook/blob/main/SECURITY.md)
+> in the repository root. Make content changes there first, then mirror them
+> here. The Security Monitoring, Intrusion Detection, Data Exfiltration
+> Prevention and Network Edge Controls sections are published here only.
+
 ## Overview
 
-The Logbook is designed with security as a core principle, implementing industry-standard security practices and compliance features for HIPAA, Section 508 accessibility, and general security best practices.
+The Logbook is designed with security as a core principle, implementing industry-standard security practices with features aligned to HIPAA requirements, Section 508 accessibility, and general security best practices. Note: HIPAA compliance requires external review and cannot be self-declared.
 
 ## Table of Contents
 
@@ -10,15 +16,19 @@ The Logbook is designed with security as a core principle, implementing industry
 2. [Security Monitoring](#security-monitoring)
 3. [Intrusion Detection](#intrusion-detection)
 4. [Data Exfiltration Prevention](#data-exfiltration-prevention)
-5. [HIPAA Compliance](#hipaa-compliance)
-6. [Section 508 Accessibility](#section-508-accessibility)
-7. [Password Security](#password-security)
-8. [Data Encryption](#data-encryption)
-9. [Audit Logging](#audit-logging)
-10. [Authentication & Authorization](#authentication--authorization)
-11. [Vulnerability Reporting](#vulnerability-reporting)
-12. [Security Best Practices](#security-best-practices)
-13. [Incident Response](#incident-response)
+5. [Network Edge Controls](#network-edge-controls)
+6. [HIPAA Security Features](#hipaa-security-features)
+7. [Section 508 Accessibility](#section-508-accessibility)
+8. [Password Security](#password-security)
+9. [Data Encryption](#data-encryption)
+10. [Audit Logging](#audit-logging)
+11. [Authentication & Authorization](#authentication--authorization)
+12. [Privacy & Data Subject Rights](#privacy--data-subject-rights)
+13. [Records Retention](#records-retention)
+14. [Supply Chain Security](#supply-chain-security)
+15. [Vulnerability Reporting](#vulnerability-reporting)
+16. [Security Best Practices](#security-best-practices)
+17. [Incident Response](#incident-response)
 
 ---
 
@@ -27,8 +37,8 @@ The Logbook is designed with security as a core principle, implementing industry
 ### Core Security Implementations
 
 ✅ **Password Hashing**: Argon2id algorithm (OWASP recommended)
-✅ **Data Encryption**: AES-256 encryption for sensitive data at rest
-✅ **Transport Security**: TLS 1.3 for data in transit
+✅ **Data Encryption**: AES-256-GCM authenticated encryption for sensitive data at rest (legacy Fernet values still readable)
+✅ **Transport Security**: TLS 1.2 or 1.3 for data in transit (the bundled nginx accepts both)
 ✅ **Tamper-Proof Logging**: Blockchain-inspired hash chain for audit logs
 ✅ **Multi-Factor Authentication**: TOTP-based 2FA support
 ✅ **Role-Based Access Control**: Granular permission system
@@ -36,15 +46,6 @@ The Logbook is designed with security as a core principle, implementing industry
 ✅ **Rate Limiting**: Protection against brute force attacks
 ✅ **Input Sanitization**: XSS and injection attack prevention
 ✅ **Security Headers**: CSP, HSTS, X-Frame-Options, etc.
-✅ **Intrusion Detection**: Real-time anomaly and threat detection
-✅ **Data Exfiltration Monitoring**: Detection of unauthorized data transfers
-✅ **Session Hijacking Detection**: IP/session correlation monitoring
-✅ **Brute Force Protection**: Automated detection and lockout
-✅ **Row-Level Locking**: SELECT FOR UPDATE on concurrent-mutation inventory operations
-✅ **Multi-Tenant Isolation**: Org-scoped unique constraints on inventory codes
-✅ **IDOR Prevention**: Clearance ID validation on line item resolution
-✅ **LIKE Injection Prevention**: Wildcard escaping in search queries
-✅ **Field Whitelisting**: Kwargs injection prevention in maintenance records
 
 ---
 
@@ -56,7 +57,7 @@ The Logbook includes a comprehensive security monitoring system that provides:
 
 - **Real-time threat detection**: Monitors all requests for suspicious patterns
 - **Automated alerting**: Generates security alerts for anomalies
-- **Dashboard visibility**: Security status accessible via API
+- **Dashboard visibility**: **Administration → Security Alerts** (`/admin/security-alerts`, `audit.view`) lists your department's alerts by state and every recorded data export; holders of `audit.export` acknowledge and resolve alerts there, with an optional resolution note. Both actions are attributed and written to the audit log, and neither can be overwritten by a second officer
 - **Log integrity verification**: Scheduled checks for tampering
 
 ### Security Monitoring API Endpoints
@@ -67,7 +68,8 @@ Access security monitoring through the API:
 GET  /api/v1/security/status              - Overall security status
 GET  /api/v1/security/alerts              - Recent security alerts
 POST /api/v1/security/alerts/{id}/acknowledge - Acknowledge an alert
-POST /api/v1/security/alerts/{id}/resolve     - Mark alert as resolved
+POST /api/v1/security/alerts/{id}/resolve     - Mark alert as resolved (optional {"note": ...})
+GET  /api/v1/security/download-activity       - Recent data exports (route, size, member, IP)
 GET  /api/v1/security/audit-log/integrity     - Verify log integrity
 GET  /api/v1/security/audit-log/status        - Get audit log statistics
 POST /api/v1/security/audit-log/checkpoint    - Create integrity checkpoint
@@ -78,31 +80,30 @@ POST /api/v1/security/manual-check              - Trigger manual security check
 
 ### Security Alert Types
 
-| Alert Type | Threat Level | Description |
-|------------|--------------|-------------|
-| `brute_force` | HIGH | Multiple failed login attempts |
-| `session_hijack` | CRITICAL | Potential session takeover detected |
-| `data_exfiltration` | HIGH/CRITICAL | Large or suspicious data transfers |
-| `log_tampering` | CRITICAL | Audit log integrity failure |
-| `anomaly_detected` | MEDIUM | Unusual patterns detected |
-| `unauthorized_access` | HIGH | Access to restricted resources |
-| `privilege_escalation` | CRITICAL | Unauthorized permission changes |
-| `suspicious_activity` | HIGH | Injection attempts, etc. |
-| `external_data_transfer` | CRITICAL | Data sent to external endpoints |
-| `rate_limit_exceeded` | MEDIUM | Too many requests |
+| Alert Type               | Threat Level  | Description                         |
+| ------------------------ | ------------- | ----------------------------------- |
+| `brute_force`            | HIGH          | Multiple failed login attempts      |
+| `session_hijack`         | CRITICAL      | Potential session takeover detected |
+| `data_exfiltration`      | HIGH/CRITICAL | Large or suspicious data transfers  |
+| `log_tampering`          | CRITICAL      | Audit log integrity failure         |
+| `anomaly_detected`       | MEDIUM        | Unusual patterns detected           |
+| `unauthorized_access`    | HIGH          | Access to restricted resources      |
+| `privilege_escalation`   | CRITICAL      | Unauthorized permission changes     |
+| `suspicious_activity`    | HIGH          | Injection attempts, etc.            |
+| `external_data_transfer` | CRITICAL      | Data sent to external endpoints     |
+| `rate_limit_exceeded`    | MEDIUM        | Too many requests                   |
 
 ### Configurable Thresholds
 
 Security monitoring thresholds can be configured:
 
-| Threshold | Default | Description |
-|-----------|---------|-------------|
-| `failed_logins_per_hour` | 10 | Max failed logins per IP per hour |
-| `failed_logins_per_user` | 5 | Max failed logins per user per hour |
-| `api_calls_per_minute` | 60 | Max API calls per minute |
-| `large_data_export_mb` | 50 | Alert threshold for data exports |
-| `concurrent_sessions` | 3 | Max concurrent sessions per user |
-| `session_ip_changes` | 2 | Max IP changes per session |
+| Threshold                | Default | Description                         |
+| ------------------------ | ------- | ----------------------------------- |
+| `failed_logins_per_hour` | 10      | Max failed logins per IP per hour   |
+| `failed_logins_per_user` | 5       | Max failed logins per user per hour |
+| `api_calls_per_minute`   | 60      | Max API calls per minute            |
+| `large_data_export_mb`   | 50      | Alert threshold for data exports    |
+| `session_ip_changes`     | 2       | Max IP changes per session          |
 
 ---
 
@@ -113,26 +114,31 @@ Security monitoring thresholds can be configured:
 The system monitors for common attack patterns:
 
 #### SQL Injection Detection
+
 - Monitors for patterns like `' OR '1'='1`, `; DROP TABLE`, `UNION SELECT`
 - All requests are analyzed before processing
 - Alerts generated on detection
 
 #### XSS Detection
+
 - Detects `<script>`, `javascript:`, `onerror=`, etc.
 - Input sanitization enforced on server-side
 - CSP headers prevent execution
 
 #### Path Traversal Detection
+
 - Blocks `../`, `..\\`, and encoded variants
 - Validates all file paths server-side
 
 #### Command Injection Detection
+
 - Detects shell metacharacters in inputs
 - All external commands parameterized
 
 ### Session Monitoring
 
 Session hijacking detection through:
+
 - IP address correlation
 - User agent consistency checks
 - Geographic anomaly detection
@@ -144,7 +150,7 @@ Multi-layer brute force protection:
 
 1. **Per-IP Rate Limiting**: Tracks failed logins by IP
 2. **Per-User Rate Limiting**: Tracks failed logins by username
-3. **Progressive Lockout**: 30-minute lockout after threshold
+3. **Account Lockout**: 15-minute lockout (default) after `MAX_LOGIN_ATTEMPTS` consecutive failures; wrong two-factor codes count toward it
 4. **Alert Generation**: Notifies administrators
 
 ---
@@ -162,24 +168,28 @@ The system monitors for data exfiltration through:
 
 ### Protected Endpoints
 
-Export endpoints with DLP monitoring:
-- `/api/v1/users/export`
-- `/api/v1/events/export`
-- `/api/v1/audit/export`
-- `/api/v1/reports`
+Every API route whose path contains `export` is monitored — the list lives in
+`SecurityMonitoringMiddleware.EXPORT_ENDPOINTS` (fixed paths) and
+`EXPORT_ENDPOINT_TEMPLATES` (paths with an id in them), and a test fails the
+build when a new export route is missing from either. Each completed export is
+sized from the bytes actually sent (streamed CSVs included) and recorded as a
+`data_export` audit event holding the route, the byte count, the member and
+the IP address. The exported content and the request's query string are never
+recorded — a search term can name a member.
 
 ### Alert Triggers
 
-| Trigger | Threshold | Threat Level |
-|---------|-----------|--------------|
-| Single large export | > 50MB | HIGH |
-| 24-hour cumulative | > 250MB | CRITICAL |
-| External destination | Any | CRITICAL |
-| Bulk record access | > 100 records | MEDIUM |
+| Trigger              | Threshold     | Threat Level |
+| -------------------- | ------------- | ------------ |
+| Single large export  | > 50MB        | HIGH         |
+| 24-hour cumulative   | > 250MB       | CRITICAL     |
+| External destination | Any           | CRITICAL     |
+| Bulk record access   | > 100 records | MEDIUM       |
 
 ### Response Actions
 
 When data exfiltration is detected:
+
 1. Alert generated and logged
 2. Administrator notified
 3. Event recorded in tamper-proof audit log
@@ -187,11 +197,80 @@ When data exfiltration is detected:
 
 ---
 
-## HIPAA Compliance
+## Network Edge Controls
+
+### Client IP Resolution
+
+`get_client_ip()` reads `X-Forwarded-For` only when the request arrives from
+a proxy listed in `TRUSTED_PROXY_IPS` (CIDR ranges allowed), so a client
+cannot spoof its address. Rate limits, geo-blocking and the IP recorded in
+audit events all use it — behind a reverse proxy, set `TRUSTED_PROXY_IPS` or
+every request appears to come from the proxy.
+
+### Geo-Blocking (Platform-Edge Control)
+
+GeoIP-based country blocking is a **platform-edge control**: it runs in
+middleware before any tenant/authentication context exists, against one shared
+MaxMind database and one global blocked-country set, so it applies
+deployment-wide rather than per-organization:
+
+- The blocklist is set at deploy time via `BLOCKED_COUNTRIES`. Runtime
+  block/unblock via the API (`POST`/`DELETE /api/v1/ip-security/blocked-countries`,
+  overlaid onto `CountryBlockRule` rows) is **disabled by default** and enabled
+  only when the operator sets `GEOIP_ALLOW_COUNTRY_RULE_MANAGEMENT=true` —
+  because a change affects every tenant
+- **An approved allowlist exception lets its exact address past the country
+  block** (owner decision INT2-28). The middleware still passes an empty
+  allowlist to `is_ip_blocked`, then asks
+  `ip_has_active_allowlist_exception` for a blocked address: approved,
+  `valid_from <= now < valid_until`, keyed on the single address, never a
+  range. The lookup fails closed and its answer is cached for 60 seconds per
+  worker; a revoke clears it (`invalidate_ip_exception_cache()`, published to
+  the other workers through `geoip_sync`). The cost the owner accepted:
+  with no tenant context, one department's exception admits that address for
+  every request. An exception is not tied to the member's status, so it keeps
+  working after they leave until it lapses or is revoked (SEC7-7; owner
+  decision 2026-12-15, not yet built: refuse approval for a member who is not
+  current and revoke on leaving; the allow decision is unchanged);
+  sign-in is still required
+- **Lapsed approvals read as expired** _(2026-12-01, SEC7-F3)_. Exception
+  responses carry `effective_status`, computed from `valid_until` by the same
+  rule `_live_or_pending` applies in SQL; the tables show it and hide
+  **Revoke** on a lapsed row. The stored `approval_status` stays `approved`
+  because the daily `expire_old_exceptions` sweep fails on its first lapsed
+  row (`performed_by="system"` against a NOT NULL foreign key to `users.id`;
+  SEC7-6; the owner approved the nullable `performed_by` migration on
+  2026-12-15, not yet built). Enforcement compares `valid_until` itself
+  and is unaffected
+- **A block or unblock applies at once** _(2026-12-01, SEC7-1)_. The lookup
+  cache holds only an address's country; whether that country is blocked is
+  read from the list in force on every request. Before, the cached verdict
+  outlived a block-list change until a restart, in both directions
+- **Fail-open by default, or fail-closed via `GEOIP_FAIL_CLOSED`**: when set,
+  an IP whose country can't be resolved (including a missing/corrupt MaxMind
+  DB) is blocked; private/reserved IPs are always allowed so an internal
+  operator can recover
+
+### Outbound Requests (SSRF)
+
+Integrations reach only global, non-multicast addresses. The shared
+integration client (`app/utils/ssrf_transport.py`) resolves a hostname once,
+refuses unless every answer is a public address, and connects to that address
+with the original hostname kept for the Host header and TLS SNI — so a
+DNS-rebinding host cannot pass the check with a public address and connect to
+an internal one. It covers Teams, webhook, Slack, Discord, Cal.com, Documenso
+and audit shipping. `AUDIT_SHIP_ALLOW_PRIVATE_DESTINATION` lifts only the
+public-address rule for the audit collector; a cloud metadata address is
+still refused. Requests sent through a configured proxy are not pinned,
+because the proxy does the resolving (see `docs/KNOWN_LIMITATIONS.md`).
+
+---
+
+## HIPAA Security Features
 
 ### Overview
 
-The Logbook includes features designed to support HIPAA compliance for organizations handling Protected Health Information (PHI). However, **compliance is a shared responsibility** between the software and the implementing organization.
+The Logbook includes security features designed with HIPAA requirements in mind for organizations handling Protected Health Information (PHI). However, **HIPAA compliance cannot be self-declared** — it requires external audit and assessment. Compliance is a shared responsibility between the software, the implementing organization, and qualified external reviewers.
 
 ### HIPAA Security Rule - Technical Safeguards
 
@@ -200,7 +279,7 @@ The Logbook includes features designed to support HIPAA compliance for organizat
 - ✅ **Unique User Identification**: Each user has a unique identifier
 - ✅ **Emergency Access Procedure**: Admin override capabilities for emergencies
 - ✅ **Automatic Logoff**: Configurable session timeout (default: 15 minutes)
-- ✅ **Encryption and Decryption**: AES-256 for PHI at rest
+- ✅ **Encryption and Decryption**: AES-256-GCM for PHI at rest
 
 #### Audit Controls (§ 164.312(b))
 
@@ -224,9 +303,12 @@ The Logbook includes features designed to support HIPAA compliance for organizat
 
 #### Transmission Security (§ 164.312(e)(1))
 
-- ✅ **TLS 1.3**: Encrypted data in transit
+- ✅ **TLS 1.2+**: Encrypted data in transit (the bundled nginx accepts TLS 1.2 and 1.3)
 - ✅ **Integrity Controls**: Hash verification for transmitted data
-- ✅ **End-to-End Encryption**: For sensitive communications
+- **No end-to-end encryption.** The server decrypts what it stores, so data
+  is protected in transit (TLS) and its sensitive fields at rest (AES-256), not
+  end to end. The app footer said "End-to-end encrypted" until 2026-12-13; it
+  now reads "Encrypted in transit · Sensitive fields encrypted at rest"
 
 ### HIPAA Security Rule - Administrative Safeguards
 
@@ -248,6 +330,7 @@ Organizations implementing The Logbook must also implement:
 #### Minimum Necessary Standard
 
 The system supports:
+
 - Role-based access control to limit PHI access
 - Granular permissions for different user roles
 - Audit trails showing who accessed what data
@@ -255,6 +338,7 @@ The system supports:
 #### Individual Rights
 
 The system supports:
+
 - Data export capabilities for individual access requests
 - Audit logs for accounting of disclosures
 - Data amendment tracking
@@ -269,12 +353,12 @@ If you use third-party services (cloud hosting, email, SMS), ensure you have BAA
 - Backup and storage services
 - Analytics services (if processing PHI)
 
-### HIPAA Compliance Checklist
+### Security Checklist (Aligned with HIPAA Requirements)
 
 #### Initial Setup
 
 - [ ] Change all default passwords
-- [ ] Generate strong SECRET_KEY and ENCRYPTION_KEY
+- [ ] Generate strong SECRET_KEY, ENCRYPTION_KEY, and ENCRYPTION_SALT
 - [ ] Enable HTTPS/TLS in production
 - [ ] Configure automatic session timeout
 - [ ] Set up secure backup procedures
@@ -358,136 +442,6 @@ Regular testing should include:
 - High contrast mode support
 - Text resize support (up to 200%)
 
-### Implementation Details
-
-The following specific accessibility implementations have been made:
-
-#### Skip Links
-
-Skip-to-content links are provided on every page to allow keyboard users to bypass repetitive navigation:
-
-```tsx
-// Located in AppLayout.tsx
-<a href="#main-content" className="sr-only focus:not-sr-only ...">
-  Skip to main content
-</a>
-<a href="#navigation" className="sr-only focus:not-sr-only ...">
-  Skip to navigation
-</a>
-```
-
-#### Semantic HTML Structure
-
-All pages use proper semantic HTML5 elements:
-
-- `<main id="main-content">` - Main content area
-- `<nav role="navigation">` - Navigation regions
-- `<header>` / `<footer>` - Page structure
-- `<aside>` - Sidebar navigation
-- `<button>` instead of `<div>` for clickable elements
-
-#### ARIA Attributes
-
-Comprehensive ARIA support for screen readers:
-
-| Attribute | Usage |
-|-----------|-------|
-| `aria-label` | Labels for icon-only buttons, navigation regions |
-| `aria-describedby` | Links form inputs to their error messages |
-| `aria-invalid` | Indicates form validation state |
-| `aria-expanded` | Toggle state for dropdowns and mobile menus |
-| `aria-controls` | Associates buttons with controlled elements |
-| `aria-current="page"` | Indicates current page in navigation |
-| `aria-hidden="true"` | Hides decorative icons from screen readers |
-| `role="alert"` | Announces error messages immediately |
-| `role="region"` | Defines landmark regions |
-
-#### Form Accessibility
-
-Form inputs include complete accessibility support:
-
-```tsx
-<input
-  id="email"
-  aria-invalid={errors.email ? 'true' : 'false'}
-  aria-describedby={errors.email ? 'email-error' : undefined}
-/>
-{errors.email && (
-  <p id="email-error" role="alert" className="text-red-500">
-    {errors.email}
-  </p>
-)}
-```
-
-#### Color Contrast
-
-All text meets WCAG 2.1 AA contrast requirements:
-
-| Element | Before | After | Contrast Ratio |
-|---------|--------|-------|----------------|
-| Secondary text | `text-slate-400` | `text-slate-300` | 4.5:1+ |
-| Error text | `text-red-400` | `text-red-400` | 4.5:1+ |
-| Links | `text-red-500` | `text-red-500` | 4.5:1+ |
-
-#### Keyboard Navigation
-
-All interactive elements are keyboard accessible:
-
-- **Tab order**: Logical, follows visual order
-- **Focus indicators**: Visible ring on focus (`focus:ring-2 focus:ring-red-500`)
-- **Button elements**: All clickable elements use `<button>` with proper roles
-- **Escape key**: Closes modals and dropdowns
-- **Arrow keys**: Navigate within menus and dropdowns
-
-#### Heading Hierarchy
-
-Proper heading structure maintained across all pages:
-
-```
-h1 - Page title (one per page)
-  h2 - Major sections
-    h3 - Subsections
-      h4 - Details (if needed)
-```
-
-#### Mobile Navigation Accessibility
-
-Mobile menu includes full accessibility:
-
-```tsx
-<button
-  aria-expanded={mobileMenuOpen}
-  aria-controls="mobile-menu"
-  aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
->
-  {/* Icon */}
-</button>
-<nav id="mobile-menu" role="navigation" aria-label="Mobile navigation">
-  {/* Menu items */}
-</nav>
-```
-
-### Accessibility Verification
-
-Use these tools to verify accessibility compliance:
-
-**Automated Testing:**
-- axe DevTools browser extension
-- Lighthouse accessibility audit
-- WAVE evaluation tool
-
-**Manual Testing:**
-- Keyboard-only navigation (no mouse)
-- Screen reader testing (NVDA, JAWS, VoiceOver)
-- High contrast mode
-- 200% browser zoom
-
-**Command Line:**
-```bash
-# Run Lighthouse accessibility audit
-npx lighthouse http://localhost:3000 --only-categories=accessibility --output=html
-```
-
 ---
 
 ## Password Security
@@ -495,6 +449,7 @@ npx lighthouse http://localhost:3000 --only-categories=accessibility --output=ht
 ### Password Requirements
 
 **Minimum Standards (configurable in .env):**
+
 - Minimum length: 12 characters (NIST SP 800-63B recommendation)
 - At least one uppercase letter
 - At least one lowercase letter
@@ -508,13 +463,15 @@ npx lighthouse http://localhost:3000 --only-categories=accessibility --output=ht
 - **Salt**: Automatically generated unique salt per password
 - **Work Factor**: Configured for ~500ms hash time
 - **No Plain Text**: Passwords are NEVER stored in plain text
+- **No Passwords in Logs**: Temporary passwords are never written to application logs
+- **Onboarding Encryption**: Email passwords and API keys entered during onboarding are encrypted (AES-256-GCM) before database storage
 
 ### Password Policies
 
 - **History**: Last 12 passwords remembered
 - **Age**: Maximum 90 days between changes (configurable)
 - **Complexity**: Enforced on client and server side
-- **Lockout**: 5 failed attempts = 30 minute lockout
+- **Lockout**: 5 consecutive failed attempts (`MAX_LOGIN_ATTEMPTS`) lock the account for 15 minutes (`ACCOUNT_LOCKOUT_DURATION_MINUTES`). The sign-in screen keeps showing the generic "Incorrect username or password" unless `ACCOUNT_LOCKOUT_REVEAL` is enabled, so it never confirms an account exists
 - **Reset**: Secure password reset with time-limited tokens
 
 ### Best Practices for Users
@@ -531,38 +488,47 @@ npx lighthouse http://localhost:3000 --only-categories=accessibility --output=ht
 
 ### Encryption at Rest
 
-**Algorithm**: AES-256 (Advanced Encryption Standard)
+**Algorithm**: AES-256-GCM (authenticated encryption — confidentiality plus an integrity tag, fresh random 96-bit nonce per value). Data written before the AES-256-GCM migration used Fernet (AES-128-CBC + HMAC-SHA256) and remains readable; `backend/scripts/reencrypt_to_aesgcm.py` (dry-run by default) re-encrypts it to AES-256-GCM — see the operator runbook `docs/AES256_GCM_BACKFILL_RUNBOOK.md`.
 
 **What is Encrypted:**
-- User passwords (Argon2id hashing)
-- Sensitive PHI fields
-- File uploads containing sensitive data
-- Backup files
-- Database columns marked as sensitive
+
+- Medical-screening PHI (`screening_records`: provider, result summary, structured results, notes)
+- Officer evaluation narrative on shift completion reports
+- MFA secrets and recovery codes, applicant status tokens
+- Integration, external-training-provider, email, file-storage and OAuth secrets
+- Every uploaded file stored under the uploads root (per-file AES-256-GCM key)
+
+Passwords are not encrypted but hashed (Argon2id). Other member data — names,
+contact details, dates of birth — is protected by access control, not field
+encryption. The full list is in
+[Encryption → What Is Encrypted](Security-Encryption#what-is-encrypted).
 
 **Key Management:**
+
 - Encryption keys stored in environment variables
-- Never committed to version control
+- Never committed to version control (`.env` files are in `.gitignore`)
 - Rotated regularly (recommended: every 90 days)
 - Consider using a key management service (AWS KMS, Azure Key Vault, HashiCorp Vault)
 
+**Onboarding Session Encryption:**
+
+- Email configuration (SMTP passwords, OAuth secrets) encrypted before storage
+- File storage configuration (AWS keys, Azure keys) encrypted before storage
+- Only platform type identifiers are stored in plain text
+- Encrypted data uses the same AES-256-GCM cipher as field-level encryption
+
 ### Encryption in Transit
 
-**TLS 1.3** for all network communications:
+**TLS** for all network communications (the bundled nginx accepts TLS 1.2 and 1.3):
+
 - HTTPS for web traffic
-- TLS for database connections
+- TLS for database and Redis connections (`DB_SSL` / `REDIS_SSL`). In
+  production and staging, startup refuses to boot with either off unless
+  `SECURITY_REQUIRE_TLS=false` records the accepted risk, and refuses to boot
+  with either on but no CA (`DB_SSL_CA` / `REDIS_SSL_CA`, so the server
+  certificate would go unverified) unless `SECURITY_ALLOW_UNVERIFIED_TLS=true`
 - Encrypted email (STARTTLS)
 - VPN for admin access to servers
-
-### Field-Level Encryption
-
-Sensitive fields that can be encrypted:
-- Social Security Numbers
-- Driver's License Numbers
-- Medical Record Numbers
-- Bank Account Information
-- Credit Card Numbers
-- Date of Birth (if PHI)
 
 ---
 
@@ -570,27 +536,28 @@ Sensitive fields that can be encrypted:
 
 ### Tamper-Proof Logging System
 
-The Logbook implements a blockchain-inspired hash chain for audit logs:
+The Logbook implements a blockchain-inspired **keyed** hash chain for audit logs:
 
 ```
-Log Entry 1: Hash = SHA256(Data1 + "0000...")
-Log Entry 2: Hash = SHA256(Data2 + Hash1)
-Log Entry 3: Hash = SHA256(Data3 + Hash2)
+Log Entry 1: Hash = HMAC-SHA256(key, Data1 + "0000...")
+Log Entry 2: Hash = HMAC-SHA256(key, Data2 + Hash1)
+Log Entry 3: Hash = HMAC-SHA256(key, Data3 + Hash2)
 ```
 
-This makes it impossible to modify historical logs without detection.
+The chain is keyed with the audit signing key (`AUDIT_LOG_SIGNING_KEY`, falling back to `SECRET_KEY`), so forging it requires the key, not merely database write access. Pre-upgrade rows verify under the legacy unkeyed SHA-256 scheme. The `rehash_chain` recovery op is break-glass (gated by `AUDIT_ALLOW_CHAIN_REHASH`), repairs only legacy rows, and fails closed on a keyed-row mismatch. This makes it impossible to modify historical logs without detection.
 
 ### What is Logged
 
 #### Authentication Events
-- Login attempts (success and failure)
-- Logout events
-- Password changes
+
+- Sign-in (success and failure), including OAuth
+- Sign-out
+- Password resets, and self-service password changes (success and failure)
 - MFA enable/disable
-- Account lockouts
-- Session creation/termination
+- Account lockouts and unlocks
 
 #### Data Access
+
 - PHI access (view, edit, delete)
 - Document downloads
 - Report generation
@@ -598,6 +565,7 @@ This makes it impossible to modify historical logs without detection.
 - Search queries (if sensitive)
 
 #### Administrative Actions
+
 - User creation/modification/deletion
 - Role changes
 - Permission modifications
@@ -605,6 +573,7 @@ This makes it impossible to modify historical logs without detection.
 - Module enable/disable
 
 #### Security Events
+
 - Failed authorization attempts
 - Rate limit violations
 - Suspicious activity
@@ -612,15 +581,16 @@ This makes it impossible to modify historical logs without detection.
 
 ### Log Retention
 
-- **Minimum**: 7 years (HIPAA requirement)
+- **Minimum**: 7 years (exceeds HIPAA 6-year minimum)
 - **Format**: Immutable, tamper-evident
-- **Storage**: Encrypted at rest
+- **Storage**: Hash-chained in the database; rows past retention are exported to `AUDIT_ARCHIVE_DIR` (owner-only file permissions) before purge
 - **Backup**: Included in disaster recovery
 - **Access**: Restricted to authorized personnel
 
 ### Log Monitoring
 
 Automated monitoring for:
+
 - Multiple failed login attempts
 - After-hours access to PHI
 - Bulk data exports
@@ -640,71 +610,370 @@ Automated monitoring for:
    - Account lockout after failed attempts
 
 2. **Multi-Factor Authentication (MFA)**
-   - TOTP (Time-based One-Time Password)
-   - QR code setup
-   - Backup codes
-   - Optional enforcement per user/role
+   - TOTP (Time-based One-Time Password) via any authenticator app
+   - QR code (`otpauth://`) enrollment, confirmed with a 6-digit code
+   - One-time recovery codes (shown once, stored hashed)
+   - Login challenge: MFA-enabled accounts receive a short-lived `mfa_token`
+     and must complete `POST /auth/mfa/login` before session cookies are issued
+   - Self-enrollment from Settings → Security; admins can require MFA org-wide
+     (Settings → Authentication), enforced server-side in `get_current_user`
+   - Secret and recovery codes encrypted at rest
 
-3. **OAuth 2.0 / SSO**
+3. **OAuth 2.0 / SSO (OIDC)**
    - Microsoft Azure AD
    - Google Workspace
-   - SAML support
-
-4. **LDAP / Active Directory**
-   - Enterprise directory integration
-   - Synchronized user accounts
+   - SAML and LDAP/Active Directory are **not currently implemented**
+     (planned; the `LDAP_*` settings in `.env.example.full` are inert
+     placeholders until then)
 
 ### Session Management
 
 - **Token Type**: JWT (JSON Web Tokens)
-- **Access Token Lifetime**: 8 hours (configurable)
-- **Refresh Token Lifetime**: 7 days (configurable)
-- **Automatic Logout**: 15 minutes inactivity (HIPAA default)
-- **Concurrent Sessions**: Configurable limit
-- **Session Revocation**: Manual logout or admin revoke
+- **Access Token Lifetime**: 30 minutes by default (`ACCESS_TOKEN_EXPIRE_MINUTES`; the refresh flow renews it silently)
+- **Refresh Token Lifetime**: 7 days by default (`REFRESH_TOKEN_EXPIRE_DAYS`)
+- **Automatic Logout**: 15 minutes inactivity (configurable, aligned with HIPAA recommendation)
+- **Session Revocation**: Manual logout or admin revoke; a password change signs the member out of every session
+- **Stored Tokens**: The server keeps only SHA-256 digests of each session's access and refresh tokens, and backups leave session rows out — see [Authentication → Session Management](Security-Authentication#session-management)
 
 ### Role-Based Access Control (RBAC)
 
-#### Default Roles
+#### Default Positions
 
-1. **Super Admin**
-   - Full system access
-   - User management
-   - System configuration
-
-2. **Admin**
-   - Organization management
-   - User management within org
-   - Module configuration
-
-3. **Chief/Officer**
-   - Department oversight
-   - Approvals
-   - Report access
-
-4. **Member**
-   - Standard access
-   - Own data management
-   - Limited module access
-
-5. **Probationary**
-   - Restricted access
-   - Supervised permissions
+31 system positions are seeded (`DEFAULT_POSITIONS` in
+`backend/app/core/permissions.py`) — command ranks (Chief through
+Lieutenant), operational ranks (Engineer / Driver Operator, Firefighter, EMT),
+administrative officers (President, Secretary, Treasurer, Board of Directors,
+IT Manager and others), functional coordinators (Training Officer,
+Quartermaster, Membership Coordinator, Safety Officer, Scheduling Officer and
+others), and **Member**, the baseline every member holds. Departments can
+edit them and add their own.
 
 #### Permission Granularity
 
-Permissions are structured as: `module.resource.action`
+Permissions are dot-notation strings, `module.action`, with module-level
+(`module.*`) and global (`*`) wildcards. Examples:
 
-Examples:
-- `users.profile.view`
-- `users.profile.edit`
-- `documents.sensitive.view`
-- `training.records.approve`
-- `inventory.equipment.checkout`
+- `apparatus.view`
+- `members.manage`
+- `settings.manage`
+- `audit.view`
+- `audit.export`
+
+---
+
+## Public Form Security
+
+### Overview
+
+The Logbook supports public-facing forms that can be accessed without authentication via unique URL slugs (`/f/:slug`). These forms require additional security measures since they are exposed to the public internet.
+
+### Protection Layers
+
+#### Input Sanitization
+
+- All submitted values are HTML-escaped before storage (prevents stored XSS)
+- Null bytes are stripped from all input
+- Per-field length limits enforced (5,000 chars for text, 50,000 for textarea, 254 for email)
+- Submitter name and email are independently sanitized
+
+#### Type-Specific Validation
+
+- **Email fields**: Format validation + header injection prevention (rejects newlines/carriage returns)
+- **Phone fields**: Character whitelist (digits, +, -, parentheses, spaces only)
+- **Number fields**: Range validation against configured min/max values
+- **Select/Radio/Checkbox fields**: Values validated against the form's allowed options (prevents arbitrary value injection)
+- **Regex patterns**: Optional custom validation patterns per field, matched against the whole answer. The match has no time limit and runs on the request's event loop, so an admin-written pattern with nested repetition (`(a+)+$`) lets one public submission stall every request on that worker; the submit rate limit does not help, since the cost is inside one request. Raised to MED on 2026-12-04; owner decision 2026-12-16, not yet built: run each match off the event loop with a time limit, refusing the answer with "we couldn't check this answer" on timeout (FORM2-37 in `docs/KNOWN_LIMITATIONS.md`)
+
+#### Rate Limiting
+
+- **Form views**: 60 requests per minute per IP (5-minute lockout)
+- **Form submissions**: 10 requests per minute per IP (10-minute lockout)
+- Enforced through Redis, lockouts included _(2026-12-06, #5009)_; the in-memory limiter is the fallback when Redis is down
+
+#### Bot Detection
+
+- **Honeypot field**: A hidden `website` field is included in public forms
+- Real users never see or fill this field (positioned off-screen, `aria-hidden`, `tabIndex=-1`)
+- Bots that auto-fill all fields will populate it, triggering silent rejection
+- Rejected submissions receive a fake success response to avoid tipping off the bot
+- The fake reply matches a real one _(2026-12-05, PP8-3)_: it names the form and uses
+  the same message a person would get, including a recruitment pause's "kept on file"
+  wording, and a closed recruitment pause refuses the bot with the same `409` as a person.
+  Before, the generic `form_name="Form"` reply let a bot's author tell which field was the trap
+
+#### Slug Validation
+
+- Form slugs are validated against a strict regex pattern (`^[a-f0-9]{12}$`)
+- Invalid slugs are rejected with a 404 before any database query executes
+- Prevents path traversal, SQL injection, and other injection attacks via the URL
+
+#### Frontend Defense-in-Depth
+
+- All server-provided text (form names, descriptions, field labels, help text) is sanitized through DOMPurify before display
+- DOMPurify strips all HTML tags and attributes, complementing React's built-in JSX escaping
+- Public form page uses a separate React component with no access to authenticated application state
+
+#### Data Isolation
+
+- Public form submissions are marked with `is_public_submission = true`
+- IP address and user agent are captured for audit purposes
+- `member_lookup` field types are excluded from public form display
+- Internal field IDs (UUIDs) are exposed but contain no sensitive information
+
+---
+
+## Guest Event Check-In Security
+
+### Overview
+
+`Event.allow_guest_check_in` opts a single event into a **second, unauthenticated
+write path**: `POST /api/public/v1/display/{display_code}/events/{event_id}/guest-check-in`,
+reached by scanning a guest QR code on a room display. It exists so a visitor at a
+volunteer interest night can record their own attendance without an account.
+
+**It is off by default, and opt-in per event, precisely because turning it on
+exposes a write path to anyone who can reach that QR code.** It belongs on
+outreach events and must stay off for business meetings and training sessions,
+whose attendance drives records that only apply to members.
+
+### Protection Layers
+
+#### Tenant Resolution — the important one
+
+- The organization is resolved from the **room's display code**, never from
+  anything in the request body. An anonymous caller cannot name the organization
+  it writes to.
+- The event must actually be **held in that room**, so a valid display code
+  cannot be used to sign people in to an event elsewhere.
+- The event must have `allow_guest_check_in` set. Anything else is a `404`.
+
+#### Rate Limiting
+
+- Per-IP limiting on both the read and the write, reusing the display endpoint's
+  existing limiter.
+- **Per-event daily ceiling** — `GUEST_CHECK_IN_DAILY_LIMIT`, default `300`, `0`
+  disables it. Per-IP limiting alone cannot stop a distributed flood, and each
+  sign-in can create a pipeline record, which is a far more expensive side effect
+  than a page view. Exceeded → `429`.
+
+#### Bot Detection
+
+- Hidden `hp_website` honeypot field, named to look attractive to a form-filler.
+- A populated honeypot is answered with a **plausible `201` success** and nothing
+  is written — the same pattern the public forms endpoint uses. A bot that
+  receives a rejection learns which field to stop filling; one that receives a
+  confirmation has no signal to adapt to.
+
+#### Input Constraints
+
+- `first_name` / `last_name`: 1–100 chars, trimmed, blank-after-trim rejected.
+- `email`: validated `EmailStr`, normalized to lowercase before matching.
+- `phone` ≤ 50, `organization_name` ≤ 255, `interest_reason` ≤ 2000.
+- Nothing richer is accepted. A walk-in is asked for the minimum needed to follow
+  up, not for a membership application.
+
+#### Timing
+
+- Guests are held to the organizer's configured check-in window **minus the
+  early-arrival grace members get**. A member checking in early is identifiable
+  and correctable; an anonymous early write is neither, so the gate stays shut
+  until the window the organizer actually chose. Outside the window → `400`.
+
+#### Information Disclosure
+
+- The `GET` companion exposes only what a visitor standing in the room can
+  already see: event name, type, start/end, room, department name, and whether
+  sign-in is open. **The event description is withheld**, matching the kiosk
+  display.
+- The department timezone is returned so an unauthenticated tablet renders local
+  times rather than falling back to the device's zone.
+
+#### Failure Containment
+
+- Pipeline creation failures are **logged and swallowed** — they never cost a
+  guest their attendance, and they never surface an internal error to an
+  anonymous caller.
+- `event_external_attendees.prospect_id` is `ON DELETE SET NULL`, so purging a
+  prospect (retention, withdrawal) never destroys the record of who was in the
+  room.
+
+### QR Code Access
+
+Public forms support QR code generation for physical distribution:
+
+- QR codes encode the full public URL including the form slug
+- Downloadable as PNG or SVG for printing
+- Error correction level "H" (high) for reliability when scanned from printed materials
+- Designed for placement in physical locations (inventory rooms, station entrances, etc.)
+
+---
+
+## Election & Voting Security
+
+### Double-Voting Prevention
+
+The election system uses database-level constraints to prevent double-voting:
+
+- **4 Partial Unique Indexes**: Unique indexes on the votes table enforce one vote per user per ballot at the database level — prevents race conditions and direct database manipulation
+- **IntegrityError Handling**: `cast_vote()` catches constraint violations and returns a user-friendly error message instead of a 500 error
+- **Anonymous Voting**: Votes are linked to users via HMAC-SHA256 hashed identifiers, preventing direct association between votes and voters while still enforcing uniqueness
+
+### Election Results Timing
+
+- Results require both `status=CLOSED` AND `end_date` to have passed before vote counts are revealed
+- During active elections, only aggregate ballot statistics (turnout, total votes cast) are visible
+- Prevents premature result leaks that could influence remaining voters
+
+### Authentication & Token Security
+
+- **Token Storage**: Auth tokens live in **httpOnly cookies** set by the backend and are never readable by JavaScript. Only a non-sensitive `has_session` flag is kept in localStorage, to decide whether a page refresh should attempt to restore the session. CSRF is handled by double-submit (`csrf_token` cookie echoed as an `X-CSRF-Token` header on state-changing requests)
+- **Onboarding session storage**: The onboarding identifier is kept in **`sessionStorage`** (`onboarding_session_id`), not localStorage. It is a bearer credential — sent as `X-Session-ID`, it authorizes the setup mutations that create the organization, its stations and apparatus, the IT team, and the first System Owner — so it must not survive a browser restart or be readable from unrelated tabs on a shared or station-kiosk machine. Identifiers written by older clients are deleted on load and on clear. Its CSRF companion (`onboarding_csrf_token`) is a `SameSite=Strict` cookie, and the server-side session carries a 30-minute sliding expiry. The wizard's non-sensitive answers (`onboarding-storage`) remain in localStorage by design, which is why a restarted browser can repaint the form while the session behind it is gone — see [`docs/ONBOARDING_FLOW.md`](https://github.com/thegspiro/the-logbook/blob/main/docs/ONBOARDING_FLOW.md)
+- **Concurrent Refresh Protection**: Multiple simultaneous 401 responses share a single token refresh promise — prevents replay detection from invalidating the session
+- **Account Lockout**: Failed login counter persists correctly via explicit database commit (not rolled back by HTTPException)
+- **Session Revocation**: Logout properly invalidates the server-side session record
+
+For a comprehensive security review of this module, see
+[`docs/module-audit/elections.md`](https://github.com/thegspiro/the-logbook/blob/main/docs/module-audit/elections.md).
+
+---
+
+## Error Handling & Information Disclosure Prevention
+
+### API Error Responses
+
+All API endpoints follow a strict policy of **never exposing internal details** in error responses:
+
+- **500 errors**: Return generic messages (e.g., `"Please check the server logs for details."`) instead of raw exception strings that could reveal database queries, file paths, or system configuration
+- **Validation errors (400/422)**: Return controlled validation messages from the application's business logic, not raw framework errors
+- **Health endpoint**: Reports service status (`"connected"`, `"disconnected"`, `"error"`) without including raw error messages from database or Redis connection failures
+
+### Logging Security
+
+- **No passwords in logs**: Temporary passwords are never logged. User creation only logs that a welcome email was requested.
+- **Uniform authentication failures**: Login failure logs do not distinguish between "user not found", "invalid password", or "no password set", preventing username enumeration via log analysis. All failures log as `"Authentication failed for login attempt"`.
+- **Account lockout events**: These are the exception — they include the username because they are security incidents that require investigation.
+- **Request body sanitization**: The security monitoring middleware reads request bodies for threat detection, but sensitive fields are not persisted to logs.
+
+### Frontend Security
+
+- **Production console logging**: Error details (error context, user information) are only logged to the browser console in development mode. Production builds log only the step name and error message.
+- **Per-session obfuscation keys**: The frontend obfuscation utility generates a random key per browser session instead of using a hardcoded default, ensuring each session has a unique key.
+- **VITE\_\* variable safety**: Only non-secret values (API URLs, feature flags) are exposed via Vite environment variables. Secrets must never use the `VITE_` prefix.
+
+### Environment & Configuration
+
+- **`.env` files excluded from git**: `.gitignore` includes `.env`, `.env.local`, and `.env.*.local` to prevent accidental secret commits
+- **`.env.example` files**: Contain only placeholder text (`CHANGE_ME_GENERATE_WITH_STEP_2_ABOVE`), never real secrets
+- **Security key validation**: Startup checks flag any `SECRET_KEY` or `ENCRYPTION_KEY` containing `"INSECURE_DEFAULT"` as a critical issue
+
+---
+
+## Privacy & Data Subject Rights
+
+Aligned with ISO/IEC 27701 and the HIPAA right of access. See
+[docs/COMPLIANCE.md](https://github.com/thegspiro/the-logbook/blob/main/docs/COMPLIANCE.md) for the full control inventory.
+
+### Personal data export (portability)
+
+Members download everything the system holds about them from
+**Settings → Security → Your Data** (`GET /users/me/data-export`): profile and
+emergency contacts, training and certifications, attendance, admin hours,
+leaves, medical screening records, skill tests, dues, equipment custody,
+consents, and evaluations written about them. The export is self-scoped by
+construction — there is no route to another member's data — rate limited to
+3/hour, and audited. Credentials, MFA secrets, and unguessable tokens are
+never exported; audit history is summarized rather than dumped.
+
+### Anonymization (right to erasure)
+
+`POST /users/{id}/anonymize` (requires `members.manage`, refused for active
+members and for self) irreversibly scrubs a departed member's identity while
+preserving the operational history a department must keep:
+
+| Scrubbed                                                                                                           | Retained                                                               |
+| ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Names, username, email (replaced with per-member tokens), phone, address, date of birth, photo, emergency contacts | Training completions, certifications, attendance counts, service hours |
+| Credentials, MFA secrets, OAuth linkage, calendar/reset tokens; sessions and password history deleted              | Property custody and departure clearance records                       |
+| Medical screening content (results, notes, provider)                                                               | Screening status and dates, as compliance proof                        |
+| Free-text reasons on leaves, waivers, time-off, meeting waivers; RSVP dietary/accessibility notes                  | Leave types and date ranges (compliance denominators)                  |
+| Body measurements; the applicant-era prospect record, its interview notes and uploaded documents                   | Dues and financial records                                             |
+
+**Never touched:** audit logs (append-only and hash-chained — rewriting them
+is tampering; the anonymization event itself records only the user id, never
+the name) and election records (ballot integrity signatures).
+
+Since 2026-11-23 anonymisation (and a permanent delete) also redacts the
+member's separation letters, deletes their personal Member Files folder,
+writes `Former member` where they are stored as an instructor, and keeps
+excused meetings excused. The full list is in
+[Privacy → Anonymization](Security-Privacy).
+
+### Consent
+
+Optional processing is consent-gated: photo use, public roster listing, and
+SMS notifications (TCPA requires express consent for text messaging). Members
+manage these at **My Account → Privacy → Privacy Choices**. Current state lives
+in `user_consents`; every change is written to the tamper-evident audit log as
+`consent_updated`, which serves as the immutable consent ledger. **A member who
+was never asked is treated exactly like one who refused** — consumers of a
+consent must fail closed.
+
+---
+
+## Records Retention
+
+Retention is configurable per organization rather than hardcoded, because
+statutory retention for fire-service records varies by state (ISO 15489).
+
+- **Business records** — each managed record class (message history,
+  notification logs, error logs, form submissions, guest check-ins, practice
+  skills tests) has a safe default and a **minimum floor** that a typo cannot
+  go below; the floor is re-applied at enforcement time so settings edited
+  outside the API cannot bypass it. Read with
+  `GET /organization/retention-policy`, set one class at a time with
+  `PUT /organization/retention-policy/{record_class}` (audited), enforced
+  daily. The full table is in
+  [Privacy & Data Protection](Security-Privacy#records-retention).
+- **Documents and meeting minutes are deliberately excluded** from automatic
+  deletion. Destroying official records on a timer is a department decision
+  belonging in its own retention schedule, executed by a human.
+- **Audit records** — retained 7 years (`HIPAA_AUDIT_RETENTION_DAYS`).
+  Expired rows are exported to signed archives before purging; the purge is
+  checkpoint-aligned, refuses to run on a chain that fails verification, and
+  records a keyed attestation so the surviving chain still verifies while
+  unsanctioned deletions still fail. **Include `AUDIT_ARCHIVE_DIR` in your
+  backups — after a purge it is the only copy of the oldest audit history.**
+- **Platform telemetry** — blocked-access attempts (IP + user agent) age out
+  per `RETENTION_BLOCKED_ATTEMPTS_DAYS` (default 365).
+
+---
+
+## Supply Chain Security
+
+Continuous, and blocking where a fix exists (ISO/IEC 27001 A.8.8):
+
+| Control               | Tool       | Behavior                                                            |
+| --------------------- | ---------- | ------------------------------------------------------------------- |
+| Python SAST           | Bandit     | Reported in CI, artifact uploaded                                   |
+| Python dependencies   | pip-audit  | **Blocking**; documented deferrals only                             |
+| Frontend dependencies | npm audit  | **Blocking at high severity**                                       |
+| Cross-ecosystem sweep | Trivy      | **Blocking** on HIGH/CRITICAL with a fix available; weekly schedule |
+| Secret scanning       | gitleaks   | Full history, weekly + per-PR                                       |
+| Dependency updates    | Dependabot | Weekly PRs (pip, npm, actions, docker)                              |
+| Bill of materials     | Syft       | SPDX SBOM published as a CI artifact each run                       |
 
 ---
 
 ## Vulnerability Reporting
+
+### Discovering our contact (RFC 9116)
+
+Every deployment serves a machine-readable disclosure pointer at
+`/.well-known/security.txt`, listing the department's security contact, this
+policy, and an expiry date. Departments set their own contact with
+`SECURITY_TXT_CONTACT` (an email address or a reporting URL); unset, it points
+researchers at the upstream project's GitHub security-advisory intake. This
+follows ISO/IEC 29147 (vulnerability disclosure).
 
 ### Responsible Disclosure
 
@@ -712,7 +981,8 @@ We take security seriously. If you discover a security vulnerability:
 
 1. **DO NOT** open a public GitHub issue
 2. **DO NOT** discuss publicly before fix is deployed
-3. Email security reports to: security@yourfiredept.org
+3. Email security reports to the address in `/.well-known/security.txt`
+   (default upstream: a GitHub security advisory)
 4. Provide detailed information:
    - Description of vulnerability
    - Steps to reproduce
@@ -733,6 +1003,7 @@ We take security seriously. If you discover a security vulnerability:
 ### Bug Bounty
 
 Currently no formal bug bounty program, but we may offer:
+
 - Public acknowledgment (if desired)
 - Contribution credit
 - Swag/merchandise
@@ -796,16 +1067,19 @@ Currently no formal bug bounty program, but we may offer:
 ### Regular Maintenance
 
 #### Daily
+
 - [ ] Review error logs
 - [ ] Check system alerts
 - [ ] Monitor active sessions
 
 #### Weekly
+
 - [ ] Review audit logs for anomalies
 - [ ] Check backup status
 - [ ] Review failed login attempts
 
 #### Monthly
+
 - [ ] Update dependencies
 - [ ] Review user access lists
 - [ ] Test backup restoration
@@ -813,6 +1087,7 @@ Currently no formal bug bounty program, but we may offer:
 - [ ] Review rate limiting logs
 
 #### Quarterly
+
 - [ ] Full security audit
 - [ ] Review and update access controls
 - [ ] Disaster recovery testing
@@ -820,6 +1095,7 @@ Currently no formal bug bounty program, but we may offer:
 - [ ] Review third-party integrations
 
 #### Annually
+
 - [ ] Comprehensive penetration testing
 - [ ] HIPAA risk assessment
 - [ ] Staff security training
@@ -861,30 +1137,35 @@ Currently no formal bug bounty program, but we may offer:
 ### Response Steps
 
 #### 1. Detection & Analysis
+
 - Identify the incident
 - Determine scope and severity
 - Collect evidence
 - Document everything
 
 #### 2. Containment
+
 - Isolate affected systems
 - Revoke compromised credentials
 - Block malicious IPs
 - Preserve evidence
 
 #### 3. Eradication
+
 - Remove malware/backdoors
 - Patch vulnerabilities
 - Reset compromised accounts
 - Update security rules
 
 #### 4. Recovery
+
 - Restore from clean backups
 - Monitor for re-infection
 - Verify system integrity
 - Gradual service restoration
 
 #### 5. Post-Incident
+
 - Document lessons learned
 - Update security procedures
 - Implement preventive measures
@@ -910,6 +1191,7 @@ If PHI is breached, you may need to:
 ### Contact Information
 
 Maintain a current list of:
+
 - Incident response team members
 - Legal counsel
 - Public relations contact
@@ -922,6 +1204,7 @@ Maintain a current list of:
 ## Security Certifications
 
 Organizations may pursue:
+
 - SOC 2 Type II
 - ISO 27001
 - HITRUST CSF
@@ -940,6 +1223,7 @@ Organizations may pursue:
 ## Questions or Concerns?
 
 For security questions or concerns:
+
 - Email: security@yourfiredept.org
 - GitHub Discussions: https://github.com/thegspiro/the-logbook/discussions
 - Documentation: https://docs.the-logbook.org/security
